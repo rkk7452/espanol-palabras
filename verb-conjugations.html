@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spanish Conjugation Quiz</title>
+<style>
+:root{--bg:#fafaf7;--card:#fff;--tx:#1c1c1a;--mu:#6b6b66;--ac:#c0392b;--ok:#1e8449;--bad:#c0392b;--bd:#ddd9d0}
+@media(prefers-color-scheme:dark){:root{--bg:#161615;--card:#21211f;--tx:#eeeee8;--mu:#9a9a92;--ac:#e8695a;--ok:#58c07f;--bad:#ee7a6c;--bd:#3a3a36}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.5 system-ui,sans-serif;display:flex;justify-content:center;padding:20px}
+main{width:100%;max-width:640px}
+h1{font-size:1.5rem;margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:18px;margin-bottom:14px}
+.opts{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.92rem}
+.opts label{white-space:nowrap}
+#q{font-size:1.15rem;margin:0 0 12px}
+#q small{color:var(--mu);display:block;font-size:.85rem}
+input[type=text]{width:100%;font-size:1.2rem;padding:10px;border:2px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx)}
+input[type=text]:focus{outline:none;border-color:var(--ac)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx);cursor:pointer}
+button.main{background:var(--ac);color:#fff;border-color:var(--ac)}
+.chars button{padding:4px 10px}
+#fb{min-height:1.6em;margin-top:12px;font-weight:600}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+#score{color:var(--mu);font-size:.95rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Spanish Conjugation Quiz</h1>
+<div class="card">
+  <div class="opts" id="tenses">
+    <label><input type="checkbox" class="t" value="pi" checked> Present indicative</label>
+    <label><input type="checkbox" class="t" value="ps" checked> Present subjunctive</label>
+    <label><input type="checkbox" class="t" value="inf" checked> Infinitive</label>
+    <label><input type="checkbox" class="t" value="ii" checked> Imperfect indicative</label>
+    <label><input type="checkbox" class="t" value="pt" checked> Preterite</label>
+    <label><input type="checkbox" class="t" value="is" checked> Imperfect subjunctive</label>
+    <label><input type="checkbox" class="t" value="cp" checked> Formal commands (+)</label>
+    <label><input type="checkbox" class="t" value="cn" checked> Formal commands (−)</label>
+  </div>
+  <div class="opts" style="margin-top:8px"><label><input type="checkbox" id="acc" checked> Require accent marks</label></div>
+</div>
+<div class="card">
+  <p id="q"></p>
+  <input type="text" id="a" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type your answer">
+  <div class="row chars" id="chars"></div>
+  <div class="row">
+    <button class="main" id="go">Check</button>
+    <button id="skip">Show answer</button>
+  </div>
+  <div id="fb"></div>
+</div>
+<div id="score"></div>
+</main>
+<script>
+const RAW=`abrir|open
+acabar|finish/end
+aceptar|accept
+alcanzar|reach
+aparecer|appear
+ayudar|help
+buscar|look for
+caer|fall
+cambiar|change
+comenzar|begin
+comprender|understand
+conocer|know/meet
+conseguir|get
+considerar|consider
+contar|count
+convertir|convert/change
+correr|run
+crear|create
+creer|believe
+cumplir|achieve
+dar|give
+deber|owe
+decir|say
+dejar|leave/allow
+descubrir|discover
+dirigir|direct
+empezar|start
+encontrar|find
+entender|understand
+entrar|enter
+escribir|write
+escuchar|listen
+esperar|wait/hope
+estar|be
+estudiar|study
+existir|exist
+explicar|explain
+formar|form/make
+ganar|earn/win
+gustar|like
+haber|have
+hablar|speak/talk
+hacer|do
+intentar|try
+ir|go
+jugar|play
+leer|read
+levantar|get up/raise
+llamar|call
+llegar|arrive
+llevar|carry
+lograr|achieve/manage to
+mantener|maintain/keep
+mirar|watch/look at
+morir|die
+nacer|be born
+necesitar|need
+ocurrir|occur/happen
+ofrecer|offer
+oír|hear
+pagar|pay
+parar|stop
+parecer|seem
+partir|leave
+pasar|happen/pass
+pedir|ask for
+perder|lose
+permitir|permit/allow
+poder|be able to
+poner|put
+preguntar|ask
+presentar|introduce/present
+producir|produce
+quedar|stay
+querer|want/love
+realizar|achieve
+recibir|receive
+reconocer|recognize
+recordar|remember
+resultar|turn out
+saber|know
+sacar|take out
+salir|go out
+seguir|follow
+sentir|feel
+ser|be
+servir|serve/function
+suponer|suppose
+tener|have
+terminar|finish
+tocar|touch/play
+tomar|take
+trabajar|work
+traer|bring
+tratar|treat
+utilizar|use
+venir|come
+ver|see
+vivir|live
+volver|return/come back`;
+const V=RAW.split('\n').map(l=>{const[i,g]=l.split('|');return{i,g}});
+const PERS=['yo','tú','él/ella/usted','nosotros','ellos/ellas/ustedes'];
+const typ=i=>i.endsWith('ar')?'ar':i.endsWith('er')?'er':'ir';
+const stem=i=>i.slice(0,-2);
+const sp=s=>s.split(' ');
+
+// ---- irregularity tables ----
+const STEM={comenzar:'ie',empezar:'ie',entender:'ie',perder:'ie',querer:'ie',tener:'ie',venir:'ie',mantener:'ie',convertir:'ie',sentir:'ie',
+  pedir:'i',seguir:'i',conseguir:'i',servir:'i',decir:'i',contar:'ue',encontrar:'ue',poder:'ue',recordar:'ue',volver:'ue',morir:'ue',jugar:'u'};
+const YO={hacer:'hago',poner:'pongo',suponer:'supongo',tener:'tengo',mantener:'mantengo',venir:'vengo',decir:'digo',salir:'salgo',traer:'traigo',caer:'caigo',saber:'sé',ver:'veo'};
+const PRES_FULL={ser:sp('soy eres es somos son'),estar:sp('estoy estás está estamos están'),ir:sp('voy vas va vamos van'),
+  haber:sp('he has ha hemos han'),dar:sp('doy das da damos dan'),oír:sp('oigo oyes oye oímos oyen')};
+const SUBJ_FULL={estar:sp('esté estés esté estemos estén'),dar:sp('dé des dé demos den')};
+const SUBJ_STEM={saber:'sep',ir:'vay',ser:'se',haber:'hay'};
+const PRET_FULL={ser:sp('fui fuiste fue fuimos fueron'),ir:sp('fui fuiste fue fuimos fueron'),dar:sp('di diste dio dimos dieron'),ver:sp('vi viste vio vimos vieron')};
+const PS={estar:'estuv',tener:'tuv',mantener:'mantuv',poder:'pud',poner:'pus',suponer:'supus',querer:'quis',saber:'sup',venir:'vin',hacer:'hic',decir:'dij',traer:'traj',producir:'produj',haber:'hub'};
+const IMP_FULL={ser:sp('era eras era éramos eran'),ir:sp('iba ibas iba íbamos iban')};
+
+// ---- helpers ----
+function change(s,t){const m={ie:['e','ie'],i:['e','i'],ue:['o','ue'],u:['u','ue']}[t];const k=s.lastIndexOf(m[0]);return s.slice(0,k)+m[1]+s.slice(k+1)}
+function irChange(s,t){const m=t==='ue'?['o','u']:['e','i'];const k=s.lastIndexOf(m[0]);return s.slice(0,k)+m[1]+s.slice(k+1)}
+function join(s,e,i){ // spelling changes
+  const c=e[0];
+  if(c==='e'||c==='é'){
+    if(i.endsWith('car')&&s.endsWith('c'))s=s.slice(0,-1)+'qu';
+    else if(i.endsWith('gar')&&s.endsWith('g'))s+='u';
+    else if(i.endsWith('zar')&&s.endsWith('z'))s=s.slice(0,-1)+'c';
+  }
+  if(c==='o'||c==='a'){
+    if(/g[ei]r$/.test(i)&&s.endsWith('g'))s=s.slice(0,-1)+'j';
+    if(/guir$/.test(i)&&s.endsWith('u'))s=s.slice(0,-1);
+  }
+  return s+e;
+}
+
+// ---- tenses ----
+function pres(i){
+  if(PRES_FULL[i])return PRES_FULL[i];
+  const t=typ(i),st=stem(i);
+  const E={ar:['o','as','a','amos','an'],er:['o','es','e','emos','en'],ir:['o','es','e','imos','en']}[t];
+  return E.map((e,p)=>{
+    if(p===0&&YO[i])return YO[i];
+    let s=st;
+    if(STEM[i]&&p!==3)s=change(st,STEM[i]);
+    if(p===0&&/[aeiou](cer|cir)$/.test(i))s=st.slice(0,-1)+'zc';
+    return join(s,e,i);
+  });
+}
+function subj(i){
+  if(SUBJ_FULL[i])return SUBJ_FULL[i];
+  const t=typ(i),E=t==='ar'?['e','es','e','emos','en']:['a','as','a','amos','an'];
+  const yo=pres(i)[0];
+  return E.map((e,p)=>{
+    let s=SUBJ_STEM[i]||yo.slice(0,-1);
+    if(!SUBJ_STEM[i]&&p===3&&STEM[i]&&!YO[i]){s=stem(i);if(t==='ir')s=irChange(s,STEM[i])}
+    return join(s,e,i);
+  });
+}
+function imp(i){
+  if(IMP_FULL[i])return IMP_FULL[i];
+  const st=i==='ver'?'ve':stem(i);
+  const E=typ(i)==='ar'?['aba','abas','aba','ábamos','aban']:['ía','ías','ía','íamos','ían'];
+  return E.map(e=>st+e);
+}
+function pret(i){
+  if(PRET_FULL[i])return PRET_FULL[i];
+  const t=typ(i),st=stem(i);
+  if(PS[i]){
+    const s=PS[i],E=s.endsWith('j')?['e','iste','o','imos','eron']:['e','iste','o','imos','ieron'];
+    const r=E.map(e=>s+e);if(i==='hacer')r[2]='hizo';return r;
+  }
+  if(t==='ar')return['é','aste','ó','amos','aron'].map(e=>join(st,e,i));
+  if(/[aeo]$/.test(st))return[st+'í',st+'íste',st+'yó',st+'ímos',st+'yeron'];
+  return['í','iste','ió','imos','ieron'].map((e,p)=>{
+    let s=st;
+    if(t==='ir'&&STEM[i]&&(p===2||p===4))s=irChange(st,STEM[i]);
+    return join(s,e,i);
+  });
+}
+function isub(i,se){
+  const b=pret(i)[4].slice(0,-3),acc={a:'á',e:'é',i:'í',o:'ó',u:'ú'};
+  const E=se?['se','ses','se','semos','sen']:['ra','ras','ra','ramos','ran'];
+  return E.map((e,p)=>p===3?b.slice(0,-1)+acc[b.slice(-1)]+e:b+e);
+}
+
+// ---- quiz ----
+const $=id=>document.getElementById(id);
+let cur=null,done=false,right=0,total=0,streak=0,last='';
+const rnd=n=>Math.floor(Math.random()*n);
+const NAMES={pi:'Present indicative',ps:'Present subjunctive',ii:'Imperfect indicative',pt:'Preterite',is:'Imperfect subjunctive',cp:'Formal command (affirmative)',cn:'Formal command (negative)'};
+function make(){
+  const ts=[...document.querySelectorAll('.t:checked')].map(x=>x.value);
+  if(!ts.length){$('q').textContent='Select at least one tense above.';return null}
+  let q;
+  do{
+    const v=V[rnd(V.length)],t=ts[rnd(ts.length)];
+    if(t==='inf'){
+      q={key:t+v.i,html:`What is the Spanish infinitive for <b>to ${v.g}</b>?<small>Infinitive</small>`,ans:V.filter(x=>x.g===v.g).map(x=>x.i)};
+    }else if(t==='cp'||t==='cn'){
+      const u=rnd(2),f=subj(v.i)[u?4:2];
+      q={key:t+v.i+u,html:`<b>${v.i}</b> <span style="color:var(--mu)">(to ${v.g})</span><small>${NAMES[t]} — ${u?'ustedes':'usted'}</small>`,ans:[t==='cn'?'no '+f:f]};
+    }else{
+      const p=rnd(5);
+      const ans=t==='is'?[isub(v.i)[p],isub(v.i,1)[p]]:[({pi:pres,ps:subj,ii:imp,pt:pret})[t](v.i)[p]];
+      q={key:t+v.i+p,html:`<b>${v.i}</b> <span style="color:var(--mu)">(to ${v.g})</span><small>${NAMES[t]} — ${PERS[p]}</small>`,ans};
+    }
+  }while(q.key===last&&V.length>1);
+  last=q.key;return q;
+}
+const norm=s=>{s=s.trim().toLowerCase().replace(/\s+/g,' ');return $('acc').checked?s:s.normalize('NFD').replace(/[\u0300-\u036f]/g,'')};
+function next(){
+  cur=make();done=false;$('fb').textContent='';$('a').value='';$('a').disabled=false;
+  if(cur){$('q').innerHTML=cur.html;$('go').textContent='Check';$('a').focus()}
+}
+function finish(ok,given){
+  done=true;total++;
+  if(ok){right++;streak++;$('fb').innerHTML='<span class="ok">✓ Correct!</span>'}
+  else{streak=0;$('fb').innerHTML=`<span class="bad">✗ ${given?'Not quite. ':''}Answer: ${[...new Set(cur.ans)].join(' / ')}</span>`}
+  $('score').textContent=`Score: ${right}/${total} · Streak: ${streak}`;
+  $('go').textContent='Next';
+}
+function check(){
+  if(!cur)return next();
+  if(done)return next();
+  const g=$('a').value;
+  if(!g.trim())return;
+  finish(cur.ans.some(a=>norm(a)===norm(g)),true);
+}
+$('go').onclick=check;
+$('skip').onclick=()=>{if(cur&&!done)finish(false,false)};
+$('a').addEventListener('keydown',e=>{if(e.key==='Enter')check()});
+document.querySelectorAll('.t').forEach(c=>c.onchange=next);
+['á','é','í','ó','ú','ñ','ü'].forEach(ch=>{
+  const b=document.createElement('button');b.textContent=ch;b.type='button';
+  b.onmousedown=e=>e.preventDefault();
+  b.onclick=()=>{const a=$('a');a.value+=ch;a.focus()};
+  $('chars').appendChild(b);
+});
+next();
+</script>
+</body>
+</html>
